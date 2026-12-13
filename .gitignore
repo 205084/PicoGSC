@@ -1,0 +1,20 @@
+# build artefacts
+build/
+*.uf2
+*.elf
+*.bin
+*.hex
+
+# editors / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# python
+__pycache__/
+*.pyc
+
+# large raw logs (commit trimmed .pgm files instead)
+*.log

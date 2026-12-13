@@ -53,6 +53,8 @@ panel out of the test setup.
 
 ## 3. Timing
 
+Frame geometry and blanking below were verified on the ROM boot screen.
+
 | Parameter | Value |
 |---|---|
 | Resolution | 640 × 400 |
@@ -62,15 +64,27 @@ panel out of the test setup.
 | Vertical blanking | **none** |
 | Framebuffer | 128,000 bytes |
 | CL2 during burst | ~15.7 MHz |
-| CL2 line average | 13.06 MHz |
+| CL2 line average at 102 Hz FLM | 13.06 MHz |
 | Burst length | ~20.4 µs |
-| CL1 | ~40.8 kHz |
+| CL1 at 102 Hz FLM | ~40.8 kHz |
 | Logic level | 5 V |
 
 CL2 derives from a 31.3344 MHz GSC oscillator divided by two.
 
 ### FLM is mode-dependent
-FLM is mode-dependent three boot regimes plus a fixed OS rate. During boot the frame rate follows the stored colour depth: 68 Hz (1-bit), 87.4 Hz (2-bit), 102 Hz (4-bit). Once the OS loads, the DB-Lite driver takes over at a fixed ~69.94 Hz regardless of depth. CL1 shifts accordingly (27.98 kHz in the 70 Hz regime, 40.8 kHz at 102 Hz) CL2 burst rate stays constant, only the inter-burst gaps change. Verified CPU-independent (identical at 33 and 16 MHz), consistent with the GSC's own 31.3344 MHz source. The apparent conflict with the DB-Lite comments turned out to be a copy-paste error in Apple's own source comments details in the original thread.
+| Operating state | FLM frame sync |
+|---|---|
+| ROM boot, stored depth 1 bit | 68 Hz |
+| ROM boot, stored depth 2 bits | 87.4 Hz |
+| ROM boot, stored depth 4 bits | 102 Hz |
+| OS loaded, all tested depths | ~69.94 Hz |
+
+CL1 measured ~27.98 kHz in the 70 Hz regime and ~40.8 kHz at 102 Hz.
+The CL2 burst rate stayed constant while the gaps between bursts changed.
+The same timings were observed at CPU speeds of 16 and 33 MHz. The
+[original discussion](https://68kmla.org/bb/threads/powerbook-reverse-engineering-for-fun-and-no-profit.52504/)
+covers the DB-Lite driver and the discrepancy in its source comments.
+
 ---
 
 ## 4. Data format
@@ -90,17 +104,14 @@ data raw.
 
 ### The LSB finding — preliminary
 
-Across entire frames, only the values **0, 4, 8 and 14** occur. Bit 0 of each
-nibble is never set, i.e. FPDATA0 and FPDATA4 appear to stay low permanently.
+The captured frames contained only **0, 4, 8 and 14**. Bit 0 of each
+nibble stayed low in this sample. If that bit always stays low, at most
+eight different codes are possible. The captures establish four observed codes.
 
-If that holds, the 180's GSC drives effectively **8 grey levels** in this mode,
-which would be consistent with liamur's earlier observation about D4.
-
-⚠️ **Not yet verified.** A wiring fault on exactly those two lines has not been
-ruled out. The check is straightforward: put the logic analyser on the **5 V
-(A) side** of level shifter chip 1 and watch FPDATA0/FPDATA4 while the machine
-runs. Toggling there but not on the B side means a wiring fault; not toggling
-at all confirms the GSC.
+The behaviour of FPDATA0 and FPDATA4 on the PowerBook side of the level
+shifters still needs verification with a test image that exercises the odd
+codes. Comparing both sides would help distinguish the source data from a
+wiring problem.
 
 ---
 
@@ -134,8 +145,6 @@ The capture chain was proven rather than assumed:
 4. Data-line identification through known test patterns
 5. **Byte-exact verification:** two independent full-frame captures of a static
    screen, compared byte by byte → **zero differing bytes** across 128,000 bytes.
-   With a quarter of a million bytes compared, any bit slip, sampling jitter,
-   ground bounce or DMA overrun would have shown up.
 6. Export as PGM and visual comparison against the internal panel — the 1-pixel
    checkerboard dithering of the System 7 desktop survives intact, which only
    happens if byte clock, sampling edge and nibble packing are all correct.
