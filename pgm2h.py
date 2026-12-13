@@ -1,40 +1,48 @@
 #!/usr/bin/env python3
-"""
-pgm2h.py - convert a PicoGSC PGM capture into a C header for embedding.
+"""Pack a PicoGSC ASCII PGM capture into a high-nibble-first C array."""
 
-Usage:  python3 pgm2h.py frame.pgm > frame_data.h
+import re
+import sys
+from pathlib import Path
 
-Produces a 128,000-byte array in the same 4bpp packed format the capture
-buffer uses (high nibble = left pixel), so it can be blitted with the exact
-same code path as a live frame. Useful for testing the output side without a
-PowerBook attached.
-"""
-import sys, re
 
-if len(sys.argv) < 2:
-    sys.exit("usage: pgm2h.py <file.pgm>")
+def pack_pgm(text):
+    tokens = re.sub(r"#[^\r\n]*", "", text).split()
+    if len(tokens) < 4 or tokens[0] != "P2":
+        raise ValueError("expected an ASCII PGM (P2) header")
+    width, height, maxval = map(int, tokens[1:4])
+    if (width, height) != (640, 400):
+        raise ValueError(f"expected 640x400, got {width}x{height}")
+    if maxval != 15:
+        raise ValueError(f"expected maxval 15 for raw 4-bit captures, got {maxval}")
 
-txt = open(sys.argv[1]).read()
-body = re.sub(r'#.*', '', txt).split()
+    pixels = tokens[4:]
+    if len(pixels) != width * height:
+        raise ValueError(f"expected {width * height} pixels, found {len(pixels)}")
+    packed = bytearray()
+    for i in range(0, len(pixels), 2):
+        left, right = int(pixels[i]), int(pixels[i + 1])
+        if not (0 <= left <= 15 and 0 <= right <= 15):
+            raise ValueError(f"expected pixel values 0..15 at pair {i // 2}")
+        packed.append((left << 4) | right)
+    return packed
 
-if body[0] != 'P2':
-    sys.exit("not an ASCII PGM (P2) file")
 
-w, h, maxv = int(body[1]), int(body[2]), int(body[3])
-pix = [int(v) for v in body[4:]]
+def main():
+    if len(sys.argv) != 2:
+        sys.exit("usage: pgm2h.py <file.pgm>")
+    try:
+        packed = pack_pgm(Path(sys.argv[1]).read_text(encoding="ascii"))
+    except (OSError, ValueError) as error:
+        sys.exit(f"pgm2h: {error}")
 
-if (w, h) != (640, 400):
-    sys.exit(f"expected 640x400, got {w}x{h}")
-if len(pix) != w * h:
-    sys.exit(f"expected {w*h} pixels, found {len(pix)}")
-if maxv != 15:
-    print(f"// warning: maxval is {maxv}, expected 15", file=sys.stderr)
+    print("// PicoGSC capture, 640x400, 4bpp packed, high nibble first")
+    print("// raw bus values - QuickDraw polarity (high = dark)")
+    print(f"const unsigned char pb_frame[{len(packed)}] = {{")
+    for i in range(0, len(packed), 16):
+        print("  " + ",".join(map(str, packed[i:i + 16])) + ",")
+    print("};")
 
-packed = [(pix[i] << 4) | pix[i + 1] for i in range(0, len(pix), 2)]
 
-print(f"// PicoGSC capture, {w}x{h}, 4bpp packed, high nibble first")
-print("// raw bus values - QuickDraw polarity (high = dark)")
-print(f"const unsigned char pb_frame[{len(packed)}] = {{")
-for i in range(0, len(packed), 16):
-    print("  " + ",".join(str(b) for b in packed[i:i+16]) + ",")
-print("};")
+if __name__ == "__main__":
+    main()

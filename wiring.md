@@ -198,13 +198,12 @@ source of failure.
 - [ ] GP12–19 unoccupied
 - [ ] STN_MODE (PB 23) to GND
 - [ ] Common ground: PB ↔ 245 ↔ Feather ↔ LA
-- [ ] Continuity check on all 13 runs, PB pin → Feather pin (unpowered!)
+- [ ] With power off, check each wire segment separately: PowerBook connector to A input, and B output to Feather GPIO. The two sides are separated by an active buffer.
 - [ ] Short check, 3.3 V against GND
 
 **First test:** power the Feather, PowerBook **off**. Then switch the PowerBook
 on and check with the logic analyser that CL2 arrives on the B side at
-~15.7 MHz with clean 3.3 V levels and no wild overshoot. Only then flash the
-firmware.
+~15.7 MHz with clean 3.3 V levels and no wild overshoot. The monitor test pattern can also be checked beforehand with the PowerBook disconnected.
 
 Put the logic analyser on the **B side**, in 3.3 V mode — the 5 V side is
 already characterised; what matters now is what the RP2350 actually sees, which
