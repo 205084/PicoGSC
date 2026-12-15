@@ -1,37 +1,13 @@
-# Contributing
+# Testing PicoGSC
 
-The most valuable contribution right now is **independent verification**.
+Independent bench results are especially useful for the PowerBook 160 and 165, long PB180 runs and recovery after saving. Please open a GitHub issue or reply in the [68kMLA discussion](https://68kmla.org/bb/threads/powerbook-reverse-engineering-for-fun-and-no-profit.52504/).
 
-If you have a PowerBook 160/165/180 and want to replicate this:
+## A reproducible report
 
-1. Follow [`docs/wiring.md`](docs/wiring.md) — the pinout there is from my own
-   harness, so double-check against yours before soldering.
-2. Flash the firmware, run `v` on a static screen. Zero CRC differences means
-   your chain is good.
-3. Run `s` and report the nibble histogram. **Especially interesting:** do you
-   also see only 0/4/8/14, or do odd values appear? That would settle the open
-   LSB question.
+1. Record your PowerBook model, OS, Monitors depth, Feather board, Arduino-Pico and Adafruit DVI HSTX versions, DVI timing, display and firmware revision. The [wiring guide](wiring.md) describes the PB180 harness only.
+2. Send `j`, then `q` and `R` at 115200 baud. Include the output and how long capture ran. Separate boot rates from desktop rates.
+3. On a static PB180 screen use `B0`, then compare `F0` with `F3`. Run `s` for a histogram and `V` for changes against a reference. Include any RXSTALL flags. Lowercase `v` compares hashes. Temporal changes can give different hashes on a static desktop.
+4. For a sync report, add `y` and another `q`. Describe cable routing and whether the symptom changes with the displayed pattern. Diagnostics can interrupt capture.
+5. For a Save issue, record whether serial still answers `q`, whether the display loses sync, and whether the profile returns after manual reset. Wait for writes to finish before resetting.
 
-If you have a **160 or 165** (passive matrix FSTN rather than active matrix),
-your numbers will likely differ — please report them anyway. The mode-dependent
-FLM behaviour in particular deserves more data points.
-
-## What would help most
-
-- 5 V-side confirmation of the FPDATA0/FPDATA4 finding
-- A real datasheet for the Chips & Technologies 65210
-- FLM measurements in other colour-depth settings (1-bit, 2-bit)
-- Confirmation of the frame geometry with the OS loaded (it was verified on the
-  ROM boot screen; the OS mode is assumed identical but unverified)
-
-## Reporting
-
-Open an issue, or post in the
-[68kMLA thread](https://68kmla.org/bb/threads/powerbook-reverse-engineering-for-fun-and-no-profit.52504/).
-Please include which machine, which mode, and how you measured.
-
-## Code
-
-Firmware comments are currently in German; translation is welcome. Keep the
-measured specification in `docs/gsc-bus.md` as the single source of truth —
-if a number changes there, change it in the sketch header too.
+For code changes, keep the Arduino sketch and its modules together. Include the smallest test that demonstrates the change. Label simulated results and physical measurements separately.

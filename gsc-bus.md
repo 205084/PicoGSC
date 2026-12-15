@@ -62,9 +62,9 @@ panel out of the test setup.
 | Vertical blanking | **none** |
 | Framebuffer | 128,000 bytes |
 | CL2 during burst | ~15.7 MHz |
-| CL2 line average | 13.06 MHz |
+| CL2 line average | 13.06 MHz at 102 Hz, about 8.95 MHz at 69.94 Hz |
 | Burst length | ~20.4 µs |
-| CL1 | ~40.8 kHz |
+| CL1 | ~40.8 kHz at boot in 4-bit mode, ~27.98 kHz under the OS |
 | Logic level | 5 V |
 
 CL2 derives from a 31.3344 MHz GSC oscillator divided by two.
@@ -88,19 +88,16 @@ formats expect the opposite, so the inversion belongs on the output side, not
 in the bus data. PicoGSC handles it in the display palette and keeps captured
 data raw.
 
-### The LSB finding — preliminary
+### Which codes actually appear?
 
-Across entire frames, only the values **0, 4, 8 and 14** occur. Bit 0 of each
-nibble is never set, i.e. FPDATA0 and FPDATA4 appear to stay low permanently.
+An early sample contained only 0, 4, 8 and 14. A later black-and-white
+sample contained 108,329 pixels at 0 and 147,671 at 15. Code 15 sets all
+four bits, so the early result cannot establish that the low bits always
+stay low. Neither histogram counts the shades the panel can display.
 
-If that holds, the 180's GSC drives effectively **8 grey levels** in this mode,
-which would be consistent with liamur's earlier observation about D4.
-
-⚠️ **Not yet verified.** A wiring fault on exactly those two lines has not been
-ruled out. The check is straightforward: put the logic analyser on the **5 V
-(A) side** of level shifter chip 1 and watch FPDATA0/FPDATA4 while the machine
-runs. Toggling there but not on the B side means a wiring fault; not toggling
-at all confirms the GSC.
+For a static grayscale screen, use `s` for the nibble histogram and `V` for
+a comparison over time. See [the F3 measurements](docs/firmware.md#why-f3-looks-different).
+Record the Mac's Monitors setting separately from the panel bus format.
 
 ---
 

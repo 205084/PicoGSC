@@ -1,158 +1,62 @@
 # PicoGSC
 
-**Live video bridge from the Apple PowerBook 180's internal LCD bus to HDMI/DVI.**
+**PowerBook LCD bus to DVI on a single RP2350**  
+INVENEXUS / Jan-Enrico Pabst · Feather firmware 0.5.2 · Working prototype
 
-PicoGSC taps the 26-pin panel interconnect of a PowerBook 180, captures the raw
-GSC video bus with an RP2350, and outputs it as a standard DVI signal so a
-1992 active-matrix PowerBook can drive a modern monitor, or eventually a modern
-panel fitted into its own lid.
+PicoGSC reads the digital signal that goes to the internal LCD and displays it on a modern monitor. The PowerBook still generates the picture. The Feather captures it, reconstructs the pixels and sends them out through HSTX. No Mac-side software or external PSRAM is required for the bridge.
 
-**Status: working prototype.** Capture is verified byte-exact. Live output runs
-at ~22 fps and is being reworked for full frame rate.
+[Download the 0.5.2 Arduino sketch](https://github.com/205084/PicoGSC/raw/refs/heads/main/downloads/PicoGSC_Feather_052.zip) · [Source](firmware/PicoGSC_Feather_052) · [Wiring](wiring.md) · [How it works](docs/firmware.md) · [Changes](CHANGELOG.md)
 
-<img width="1152" height="2048" alt="image" src="https://github.com/user-attachments/assets/2b9951cd-5671-4fa5-80e9-557577b88a03" />
-
-
----
-
-## What's a GSC?
-
-The **GSC (Gray Scale Controller)** is the display controller in the PowerBook
-160/165/180 reportedly a **Chips & Technologies 65210**. It drives the panel
-over a 26-pin flex cable with a parallel TTL interface (FPDATA[0..7], CL1, CL2,
-FLM, M, DISP_BLANK).
-
-Apple never published the electrical pinout or timing of that interface. The
-Developer Note documents the GSC only at framebuffer level; the Service Source
-covers part numbers. **Everything in this repository was measured**, not
-transcribed see [`docs/gsc-bus.md`](docs/gsc-bus.md).
-
-The earlier PowerBooks (100, 14x, 170) use a different chip, *Omaha2*, which is
-already reasonably well understood by the community. The 16x/180 GSC was not.
-
----
-
-## Measured bus specification
-
-| Parameter | Value |
+| System 7-style controls | Missing input |
 |---|---|
-| Resolution | 640 × 400 |
-| Colour depth | 4 bpp linear (not dual-scan) |
-| Bytes per line | 320 (exact) |
-| Lines per frame | 400 (exact), **no vertical blanking** |
-| Framebuffer | 128,000 bytes |
-| CL2 during burst | ~15.7 MHz (31.3344 MHz GSC oscillator ÷ 2) |
-| CL2 line average | 13.06 MHz, burst ~20.4 µs |
-| CL1 | ~40.8 kHz |
-| FLM | **mode-dependent**: exactly 102 Hz on the ROM boot screen, 69.9 Hz with the OS loaded |
-| Logic level | 5 V |
-| M_F | static high (as measured) |
-| Sampling edge | data valid on the **falling** CL2 edge (Sharp convention) |
+| ![Phosphor palette and contrast slider](firmware/PicoGSC_Feather_052/extras/Menu.png) | ![No Signal dialog with compact Macintosh](firmware/PicoGSC_Feather_052/extras/NoSignal.png) |
 
-### Findings
+These previews use the firmware renderer with simulated data.
 
-1. **Frame geometry confirmed end-to-end.** Two independent full-frame captures
-   of a static screen compared byte-by-byte: **zero differing bytes**. The
-   exported image is pixel-identical to the internal panel.
+## What works on the bench
 
-2. **Polarity follows QuickDraw.** A *higher* nibble value means *darker*. That
-   is the correct convention from QuickDraw's perspective and the panel
-   implements it faithfully — the inversion happens on the output side, not in
-   the bus. PicoGSC handles this in the palette, so captured data stays raw.
-
-3. **The nibble LSB never appears set** — across entire frames only the values
-   0/4/8/14 occur, i.e. bit 0 of each nibble stays low.
-   ⚠️ **Preliminary.** A 5 V-side check on FPDATA0/FPDATA4 to rule out a wiring
-   fault on my end is still outstanding. If it holds, the 180's GSC drives
-   effectively 8 grey levels in this mode.
-
----
-
-## Hardware
-
-| Qty | Part | Note |
+| PowerBook | Input profile | Observed capture rate |
 |---|---|---|
-| 1 | Adafruit Feather RP2350 (HSTX) | 8 MB PSRAM present but **unused** in v0.2 |
-| 1 | Adafruit RP2350 22-pin FPC HSTX to DVI adapter | + 22-pin FPC cable |
-| 2 | 74LVC245A | level shifter, **VCC = 3.3 V**, DIR high, /OE low |
-| 2 | 100 nF X7R | decoupling, mandatory |
-| — | wire, ≥4 ground returns | see wiring doc |
+| 180 | 640 × 400, packed 4 bpp, 128,000 bytes | About 70 frames/s under System 7, up to 102 during boot |
+| 160 | Same capture profile as the 180 | Live image tested. No separate benchmark yet |
+| 145B | 640 × 400, dual-scan 1 bpp, 32,000 bytes | About 61 frames/s |
 
-Full pin-by-pin build instructions: [`docs/wiring.md`](docs/wiring.md)
+The standard output is **640 × 480 at 60 Hz**. The counters above measure input frames. An experimental 640 × 400 mode removes the borders. The 165 needs independent confirmation. The 150 and Duo series remain open work.
 
-**A note on grounding:** at 15.7 MHz on flying leads, a single ground wire for
-13 signals is the most common failure mode. Distribute several returns through
-the bundle.
+**Known issue in 0.5.2**  
+On the prototype, Save retained the settings but the bridge sometimes needed a manual reset to resume. Let the write finish, then press Reset if the image stays stuck. Hold Menu during reset to bypass saved settings for one boot. Automatic restart after saving is still pending.
 
----
+## Build and start
 
-## Quick start
+1. Use the Adafruit Feather RP2350 HSTX, its HSTX-to-DVI adapter and the [level-shifted input circuit](wiring.md). Check the harness for your model. The wiring guide covers the PB180. Keep the 5 V panel signals off the Feather GPIOs.
+2. Install [Arduino-Pico](https://github.com/earlephilhower/arduino-pico) in Arduino IDE. Select Adafruit Feather RP2350 HSTX and Picotool. Install Adafruit DVI HSTX and Adafruit GFX. Leave PSRAM disabled.
+3. Extract the sketch ZIP and open `PicoGSC_Feather_052.ino` with all sibling source files in place. Upload. The first screen is a gray ramp.
+4. With the PowerBook running, press Menu twice or send `j` over USB serial at 115200 baud with LF or CR/LF. Send `q` for status and `h` for help.
+5. For a grayscale test, open Monitors on the PowerBook 180 and select 16 grays. Send `B0`, `F3`, `C10` and `K12` on separate lines for a green phosphor look. Use `C0` and `K0` for neutral gray.
 
-1. Arduino IDE with the [earlephilhower arduino-pico](https://github.com/earlephilhower/arduino-pico) core
-   Board: *Adafruit Feather RP2350 HSTX* — **Upload Method: Picotool**
-2. Library Manager → install **Adafruit DVI HSTX** (pulls in Adafruit GFX)
-3. Open `firmware/picogsc/picogsc.ino`, flash it
-4. Connect the DVI adapter, then a monitor. You should see the *no signal* screen.
-5. Type `t` on the serial console → test pattern (grey wedge + 1 px checkerboard).
-   This verifies palette and sharpness **without a PowerBook attached**.
-6. Wire up the PowerBook per the wiring doc, power it on. The bridge switches to
-   live automatically once FLM starts.
+If compilation fails on private driver members in NativeTiming.h, set `PICOGSC_NATIVE_TIMING` to 0 in [Config.h](firmware/PicoGSC_Feather_052/Config.h) for fixed 640 × 480 output.
 
-⚠️ The DVI library overclocks the RP2350 to 264 MHz simply by being included.
-Do **not** enable PSRAM in this configuration — the resulting QMI clock exceeds
-the APS6404 specification.
+## Controls
 
-### Serial commands
+| Button | Serial | Action |
+|---|---|---|
+| GP20 | `M` | Open, edit or confirm |
+| Hold GP20 | `X` | Cancel or go back |
+| GP1 | `+` | Up or increase |
+| GP10 | `-` | Down or decrease. Isolate CEC first |
 
-| Key | Action |
-|---|---|
-| `c` | capture a single frame |
-| `v` | verify: capture twice, compare CRCs (requires a static screen) |
-| `s` | statistics + nibble histogram |
-| `d` / `D` | hex dump, short / full |
-| `l <n>` | dump line n as hex |
-| `p` | export frame as ASCII PGM (raw bus values) |
-| `n` | toggle nibble order |
-| `e` | toggle sampling edge FALL/RISE |
-| `i` | M_F / DISP_BLANK levels + rough FLM frequency |
-| `t` | test pattern |
-| `g` | bridge on/off |
+The menu pauses capture. **Done** resumes it. **Save** writes the profile. **Info → Factory reset → Reset** restores defaults. When changing DVI timing, confirm within 12 seconds or the firmware tries to restore the previous mode.
 
-The bridge runs standalone no PC required once flashed.
+See the [user guide](firmware/PicoGSC_Feather_052/README.txt) for all 12 palettes, keyboard controls and recovery options. [Firmware notes](docs/firmware.md) explain profile detection, chained DMA, grayscale measurements and F3.
 
----
+## Reverse engineering
 
-## Roadmap
+<img width="330" alt="Original PicoGSC bench setup" src="https://github.com/user-attachments/assets/2b9951cd-5671-4fa5-80e9-557577b88a03" />
 
-- [x] Bus characterisation (logic analyser + scope)
-- [x] Verified byte-exact frame capture
-- [x] Live DVI output
-- [ ] 5 V-side verification of the FPDATA0/FPDATA4 finding
-- [ ] Dual-core rework — capture and blit currently run sequentially, which is
-      what costs the frame rate, not bandwidth
-- [ ] Triple buffering for the ~70 Hz → 60 Hz mismatch
-- [ ] Custom PCB
-- [ ] Passive/STN LCD Reverse Engineering & Support
-- [ ] Optional kit with a modern panel for the original lid
+The [GSC bus notes](gsc-bus.md) cover the measurements behind the PB180 decoder. Thanks to the [68kMLA PowerBook reverse-engineering community](https://68kmla.org/bb/threads/powerbook-reverse-engineering-for-fun-and-no-profit.52504/) for the earlier work on Omaha2 machines.
 
----
+Next steps include reliable recovery after saving, extended capture tests and a dedicated PCB. [Independent measurements are welcome](CONTRIBUTING.md). The older PicoGSC-repo.zip at the repository root is historical.
 
-## Related work
+## License
 
-This project builds on the PowerBook reverse-engineering thread at
-[68kMLA](https://68kmla.org/bb/threads/powerbook-reverse-engineering-for-fun-and-no-profit.52504/),
-where much of the groundwork on the Omaha2-based machines was done by others.
-
----
-
-## Licence
-
-Code: MIT — see [LICENSE](LICENSE).
-Documentation and measurements: free to use, attribution appreciated.
-
-Hardware designs, once they exist, will be released under CERN-OHL.
-
----
-
-*Note: comments inside the firmware are currently in German. Translation is on
-the list — the documentation here is the authoritative reference.*
+Code under the [MIT license](LICENSE). Documentation and measurements are free to use with attribution appreciated. Future hardware designs are planned under CERN-OHL.

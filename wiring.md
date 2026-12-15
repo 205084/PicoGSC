@@ -128,8 +128,21 @@ side channels hang on GP2/GP3/GP10/GP11. Driving 15.7 MHz data into a connected
 monitor's DDC lines is a bad idea electrically and for EMI — which is why the
 data bus was moved to GP22–29 rather than cutting jumpers.
 
-Free after this assignment: GP1 (RX), GP7 (D13, has the red #7 LED), GP20 (MI),
-plus GP10/GP11 if you cut the jumpers.
+### Feather controls in 0.5.2
+
+Use momentary switches to GND with the internal pull-ups. The numbers are RP2350 GPIOs.
+
+| GPIO | Button | Serial equivalent |
+|---|---|---|
+| GP20 | Menu / OK, hold to go back | `M` / `X` |
+| GP1 | Up / increase | `+` |
+| GP10 | Down / decrease, only with CEC isolated | `-` |
+
+If CEC remains connected, leave the GP10 switch disconnected and set
+`USE_MINUS_KEY` to `false` in [Config.h](firmware/PicoGSC_Feather_052/Config.h).
+Use serial minus instead. GP7 is unused by the menu.
+The connector table above is specific to the PB180 harness. The PB145B
+decoder does not establish a matching physical connector pinout.
 
 ---
 
@@ -194,8 +207,8 @@ source of failure.
 - [ ] Chip 2: A6–A8 (pins 7–9) to GND
 - [ ] Chip 2: B6–B8 (pins 11–13) open
 - [ ] B side verified **reversed** (B1 = pin 18!)
-- [ ] Nothing wired to GP2, GP3, GP8, GP10, GP11
-- [ ] GP12–19 unoccupied
+- [ ] No added connections to GP2, GP3, GP8 or GP11. GP10 isolated from CEC if used for Minus
+- [ ] GP12–19 reserved for HSTX
 - [ ] STN_MODE (PB 23) to GND
 - [ ] Common ground: PB ↔ 245 ↔ Feather ↔ LA
 - [ ] Continuity check on all 13 runs, PB pin → Feather pin (unpowered!)
